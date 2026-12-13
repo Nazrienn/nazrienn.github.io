@@ -31,10 +31,13 @@
                 Menu
             </button>
             <div id="primary-nav" class="nav-links">
-                <a href="#works">Work</a>
-                <a href="#skills">Skills</a>
-                <a href="#about">About</a>
-                <a href="#contact" class="nav-btn">Contact</a>
+                <a href="#works">Projects</a>
+                <a href="#skills">Technical Skills</a>
+                <a href="#experience">Work Experience</a>
+                <a href="#education">Education</a>
+                <a href="#awards">Awards &amp; Recognition</a>
+                <button id="about-trigger" type="button" aria-haspopup="dialog" aria-controls="about-dialog" hidden>About Me</button>
+                <button id="contact-trigger" class="nav-btn" type="button" aria-haspopup="dialog" aria-controls="contact-dialog" hidden>Contact</button>
             </div>
         </nav>
     </header>
@@ -46,116 +49,16 @@
                     <p class="hero-label">Hello, I'm</p>
                     <h1 id="hero-title" class="hero-title">Nazrin Nazari</h1>
                     <p class="hero-role">Mobile Application Developer</p>
-                    <p class="hero-location">Melaka, Malaysia</p>
-                    <p class="hero-description">I build cross-platform mobile apps with clear interfaces and thoughtful interactions.</p>
-                    <div class="hero-actions">
-                        <a href="#works" class="hero-button hero-button-primary">View my work</a>
-                    </div>
+                    <p class="hero-meta">
+                        <span class="hero-location">Melaka, Malaysia</span>
+                        <span class="hero-languages"><strong class="hero-language-label">Language:</strong> <span class="hero-language-names">Malay, English</span></span>
+                    </p>
+                    <div class="hero-actions"></div>
                 </div>
-                <div class="hero-art">
-                    <svg class="hero-orb" viewBox="0 0 560 560" fill="none" aria-hidden="true" focusable="false">
-                        <defs>
-                            <radialGradient id="orb-aura">
-                                <stop stop-color="#B9789E" stop-opacity=".24"/>
-                                <stop offset=".58" stop-color="#95668F" stop-opacity=".10"/>
-                                <stop offset="1" stop-color="#95668F" stop-opacity="0"/>
-                            </radialGradient>
-                            <radialGradient id="orb-surface" cx=".32" cy=".23" r=".82">
-                                <stop stop-color="var(--accent)"/>
-                                <stop offset=".24" stop-color="#AD7798"/>
-                                <stop offset=".55" stop-color="#635071"/>
-                                <stop offset=".84" stop-color="var(--card)"/>
-                                <stop offset="1" stop-color="#30243E"/>
-                            </radialGradient>
-                            <linearGradient id="orb-ribbon" x1="0" y1=".1" x2="1" y2=".85">
-                                <stop stop-color="#F1C9DA" stop-opacity=".8"/>
-                                <stop offset=".45" stop-color="#B682A8" stop-opacity=".32"/>
-                                <stop offset=".75" stop-color="#221E39" stop-opacity=".64"/>
-                                <stop offset="1" stop-color="#BD7D9E" stop-opacity=".57"/>
-                            </linearGradient>
-                            <linearGradient id="orb-contour" x1="0" y1=".15" x2="1" y2=".85">
-                                <stop stop-color="#F7DBE7" stop-opacity=".76"/>
-                                <stop offset=".58" stop-color="var(--accent)" stop-opacity=".14"/>
-                                <stop offset="1" stop-color="var(--accent)" stop-opacity=".53"/>
-                            </linearGradient>
-                            <linearGradient id="orb-rim" x1="0" y1="0" x2=".9" y2="1">
-                                <stop stop-color="#F9DFEB" stop-opacity=".85"/>
-                                <stop offset=".52" stop-color="#D699BE" stop-opacity=".12"/>
-                                <stop offset="1" stop-color="#D699BE" stop-opacity=".62"/>
-                            </linearGradient>
-                            <linearGradient id="orb-orbit-light">
-                                <stop stop-color="#B18BAF" stop-opacity=".24"/>
-                                <stop offset=".42" stop-color="#F6D2E1" stop-opacity=".8"/>
-                                <stop offset="1" stop-color="var(--accent)" stop-opacity=".4"/>
-                            </linearGradient>
-                            <clipPath id="orb-sphere">
-                                <circle cx="280" cy="280" r="144"/>
-                            </clipPath>
-                        </defs>
-
-                        <circle cx="280" cy="280" r="276" fill="url(#orb-aura)"/>
-                        <circle cx="280" cy="280" r="219" stroke="var(--muted)" stroke-opacity=".18" stroke-dasharray="1 8"/>
-                        <circle cx="280" cy="280" r="194" stroke="var(--muted)" stroke-opacity=".13"/>
-
-                        <!-- The paired orbit layers pass behind and in front of the sphere. -->
-                        <g class="orb-orbit">
-                            <g transform="rotate(-24 280 280)">
-                                <ellipse cx="280" cy="280" rx="244" ry="88" stroke="url(#orb-orbit-light)" opacity=".65"/>
-                                <circle cx="90" cy="225" r="2.8" fill="#F0CADC"/>
-                            </g>
-                        </g>
-                        <g class="orb-orbit orb-orbit-secondary">
-                            <g transform="rotate(34 280 280)">
-                                <ellipse cx="280" cy="280" rx="217" ry="105" stroke="var(--accent)" stroke-opacity=".31" stroke-dasharray="5 8"/>
-                                <circle cx="486" cy="247" r="2.2" fill="var(--accent)"/>
-                            </g>
-                        </g>
-
-                        <circle cx="280" cy="280" r="144" fill="url(#orb-surface)"/>
-                        <g clip-path="url(#orb-sphere)">
-                            <path fill="url(#orb-ribbon)" d="M112 234C176 141 237 146 293 208S370 305 455 250C410 355 337 359 278 291S189 204 113 275Z"/>
-                            <path fill="url(#orb-ribbon)" opacity=".61" d="M105 306C180 232 234 260 289 326S385 403 453 341L453 370C380 455 309 426 250 357S157 305 105 345Z"/>
-                            <path fill="url(#orb-ribbon)" opacity=".44" d="M131 177C198 131 253 134 308 184S383 245 432 215C385 275 336 249 286 197S191 159 131 201Z"/>
-                            <g stroke="url(#orb-contour)" stroke-width="1.15">
-                                <path d="M118 236C178 155 242 159 295 218S381 313 442 266"/>
-                                <path d="M113 251C185 167 243 176 294 235S380 325 444 280"/>
-                                <path d="M115 269C183 184 242 190 296 251S379 341 444 297"/>
-                                <path d="M115 286C180 203 240 205 294 268S378 357 445 312"/>
-                                <path d="M118 304C184 220 241 227 297 292S381 373 448 328"/>
-                                <path d="M119 328C177 262 230 263 284 325S369 404 442 355"/>
-                                <path d="M132 347C185 289 227 293 278 350S360 420 429 381"/>
-                                <path d="M143 369C188 322 230 325 276 377S347 438 413 406"/>
-                            </g>
-                        </g>
-                        <circle cx="280" cy="280" r="144" stroke="url(#orb-rim)" stroke-width="1.5"/>
-
-                        <g class="orb-orbit">
-                            <g transform="rotate(-24 280 280)">
-                                <path d="M524 280a244 88 0 0 1-488 0" stroke="url(#orb-orbit-light)" stroke-width="1.3"/>
-                                <circle cx="438" cy="347" r="3.4" fill="#F7D5E4"/>
-                                <circle cx="438" cy="347" r="7" stroke="var(--accent)" stroke-opacity=".42"/>
-                            </g>
-                        </g>
-                        <g class="orb-orbit orb-orbit-secondary">
-                            <g transform="rotate(34 280 280)">
-                                <path d="M497 280a217 105 0 0 1-434 0" stroke="var(--accent)" stroke-opacity=".36" stroke-dasharray="5 8"/>
-                            </g>
-                        </g>
-
-                        <g class="orb-particles" fill="var(--accent)" opacity=".65">
-                            <circle cx="115" cy="115" r="2"/>
-                            <circle cx="188" cy="74" r="1.5"/>
-                            <circle cx="357" cy="66" r="1.5"/>
-                            <circle cx="452" cy="118" r="2"/>
-                            <circle cx="509" cy="206" r="1.5"/>
-                            <circle cx="73" cy="337" r="1.5"/>
-                            <circle cx="158" cy="453" r="1.8"/>
-                            <circle cx="331" cy="496" r="1.3"/>
-                            <circle cx="464" cy="412" r="2"/>
-                            <path d="M393 95v12m-6-6h12M106 400v10m-5-5h10M466 349v12m-6-6h12"
-                                  stroke="var(--accent)" stroke-opacity=".74" stroke-linecap="round"/>
-                        </g>
-                    </svg>
+                <div class="hero-photos" role="group" aria-label="Hero photos">
+                    <div class="hero-photo-area">
+                        <p class="hero-photo-placeholder">Photos coming soon</p>
+                    </div>
                 </div>
             </div>
         </section>
@@ -166,25 +69,34 @@
                     <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
                     <path d="M3 11h18"/>
                 </svg>
-                <span>Selected Works</span>
+                <span>Projects</span>
             </h2>
             <div class="project-toolbar" hidden>
-                <div class="project-filters" role="group" aria-label="Filter selected works"></div>
+                <div class="project-tabs" role="tablist" aria-label="Project groups">
+                    <button id="work-projects-tab" class="project-tab" type="button" role="tab"
+                            aria-selected="true" aria-controls="work-projects">Work Projects</button>
+                    <button id="diploma-projects-tab" class="project-tab" type="button" role="tab"
+                            aria-selected="false" aria-controls="diploma-projects" tabindex="-1">Diploma Projects</button>
+                </div>
                 <p class="project-count" role="status" aria-atomic="true"></p>
             </div>
             <div id="works-results">
-                <div id="project-gallery" class="project-grid"></div>
-                <section id="modelling" class="modelling" aria-labelledby="modelling-title" hidden>
-                    <h3 id="modelling-title" class="section-heading">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5m-8 4.5v9"/>
-                        </svg>
-                        <span>3D Modelling</span>
-                    </h3>
-                    <div id="modelling-gallery" class="modelling-grid" hidden></div>
-                    <p id="modelling-empty">I’ll share my renders and wireframes here when they’re ready.</p>
-                </section>
-                <p class="project-empty" hidden>Case studies will appear here as they’re ready to share.</p>
+                <div id="work-projects" role="tabpanel" aria-labelledby="work-projects-tab" tabindex="0">
+                    <div id="project-gallery" class="project-grid"></div>
+                    <p class="project-empty" hidden>Case studies will appear here as they’re ready to share.</p>
+                </div>
+                <div id="diploma-projects" role="tabpanel" aria-labelledby="diploma-projects-tab" tabindex="0" hidden>
+                    <div id="diploma-project-gallery" class="project-grid"></div>
+                    <section id="modelling" class="modelling" aria-labelledby="modelling-title" hidden>
+                        <h3 id="modelling-title" class="section-heading">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5m-8 4.5v9"/>
+                            </svg>
+                            <span>3D Modelling</span>
+                        </h3>
+                        <div id="modelling-gallery" class="modelling-grid"></div>
+                    </section>
+                </div>
             </div>
             <noscript><p>Enable JavaScript to browse the projects.</p></noscript>
         </section>
@@ -276,7 +188,7 @@
             </div>
         </section>
 
-        <section id="training" class="background-section" aria-labelledby="training-title" tabindex="-1">
+        <section id="training" class="background-section" aria-labelledby="training-title" tabindex="-1" hidden>
             <h2 id="training-title" class="section-heading">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                     <rect x="3" y="4" width="18" height="13" rx="1"/>
@@ -286,42 +198,28 @@
             </h2>
             <div class="background-panel">
                 <ul class="background-topics" role="list">
-                    <li>FlutterFlow</li>
-                    <li>Flutter</li>
-                    <li>Drupal</li>
-                    <li>Joomla 5</li>
-                    <li>Google Workspace</li>
-                    <li>Portal Development</li>
+                    <li data-training-topic="flutterflow">FlutterFlow</li>
+                    <li data-training-topic="flutter">Flutter</li>
+                    <li data-training-topic="drupal">Drupal</li>
+                    <li data-training-topic="joomla">Joomla 5</li>
+                    <li data-training-topic="google-workspace">Google Workspace</li>
+                    <li data-training-topic="portal-development">Portal Development</li>
                 </ul>
-            </div>
-        </section>
-
-        <section id="about" class="about" aria-labelledby="about-title" tabindex="-1">
-            <h2 id="about-title" class="section-heading">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="7" r="4"/>
-                    <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>
-                </svg>
-                <span>About Me</span>
-            </h2>
-            <div id="about-story" class="about-story">
-                <p class="about-lead">I’ve spent over two years building and maintaining cross-platform apps with FlutterFlow.</p>
-                <p class="about-bio">I studied Game Design and have an interest in 3D modelling.</p>
-            </div>
-        </section>
-
-        <section id="contact" class="contact" aria-labelledby="contact-title" tabindex="-1">
-            <h2 id="contact-title" class="section-heading">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <rect x="3" y="5" width="18" height="14" rx="2"/>
-                    <path d="m3 7 9 6 9-6"/>
-                </svg>
-                <span>Contact</span>
-            </h2>
-            <p id="contact-empty">I’ll add my contact details and resume here when they’re ready to share.</p>
-            <div class="contact-layout">
-                <div id="contact-details" hidden></div>
-                <div id="contact-resume" hidden></div>
+                <div class="training-gallery" role="group" aria-label="Training photo carousel" hidden>
+                    <figure>
+                        <div class="training-photo-frame">
+                            <div class="training-photo-placeholder">
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+                                    <rect x="3" y="4" width="18" height="16" rx="2"/>
+                                    <circle cx="8.5" cy="9" r="1.5"/>
+                                    <path d="m3 17 4-4 3 3 5-6 6 7"/>
+                                </svg>
+                                <span>Photo coming soon</span>
+                            </div>
+                        </div>
+                        <figcaption class="training-photo-caption"></figcaption>
+                    </figure>
+                </div>
             </div>
         </section>
     </main>

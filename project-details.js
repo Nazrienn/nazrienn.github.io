@@ -20,6 +20,25 @@ function caseBlock(label, value) {
     return block;
 }
 
+const caseTechnologyIcons = {
+    FlutterFlow: "images/tech/flutterflow.png",
+    "Laravel REST API": "images/tech/laravel.png",
+};
+
+function caseTechnologyBlock(label, items) {
+    const block = caseBlock(label, items);
+    if (!block) return null;
+
+    for (const item of block.querySelectorAll("li")) {
+        const icon = projectImage(caseTechnologyIcons[item.textContent.trim()], "");
+        if (!icon) continue;
+        icon.className = "case-technology-icon";
+        icon.addEventListener("error", () => icon.remove(), { once: true });
+        item.prepend(icon);
+    }
+    return block;
+}
+
 function caseSection(sections, id, title, blocks) {
     const content = blocks.filter(Boolean);
     if (!content.length) return;
@@ -57,14 +76,57 @@ function caseCover(imageData, description) {
     return figure;
 }
 
-function caseHeader(project) {
+function casePoster(project) {
+    if (!project.poster) return null;
+
+    const placeholder = element("p", "case-poster-placeholder", "Poster coming soon.");
+    const fullSize = mediaUrl(project.poster.src);
+    if (!fullSize) return placeholder;
+    const preview = mediaUrl(project.poster.preview) || fullSize;
+    const image = projectImage({ ...project.poster, src: preview }, `${project.title} poster`);
+
+    const link = element("a", "case-poster-link");
+    link.href = fullSize;
+    link.target = "_blank";
+    link.rel = "noopener";
+    image.addEventListener("error", () => {
+        if (image.src === fullSize) link.replaceWith(placeholder);
+        else image.src = fullSize;
+    });
+    link.append(image, element("span", "case-poster-action", "Open full-size poster"));
+    return link;
+}
+
+function caseStores(project) {
+    return [
+        ["App Store", project.appStoreUrl, "images/tech/app-store.webp"],
+        ["Google Play", project.googlePlayUrl, "images/tech/google-play.svg"],
+    ];
+}
+
+function caseResourceLink(label, value, className, iconPath) {
+    const url = mediaUrl(value);
+    if (!url) return null;
+
+    const link = element("a", className, label);
+    link.href = url;
+    const icon = projectImage(iconPath, "", "eager");
+    if (icon) {
+        icon.className = "case-store-icon";
+        icon.addEventListener("error", () => icon.remove(), { once: true });
+        link.prepend(icon);
+    }
+    return link;
+}
+
+function caseHeader(project, screenshots) {
     const header = document.querySelector("#case-heading");
     const category = element("p", "case-category");
     category.append(element("span", "", projectCategories[project.category]));
     if (project.year) category.append(element("span", "case-year", project.year));
     if (isSampleProject(project)) category.append(element("span", "case-sample", "Sample case study"));
 
-    const title = element("h1", "case-title", project.title);
+    const title = projectHeading(project, "h1", "case-title");
     title.id = "case-title";
     header.append(category, title);
     if (project.description) header.append(element("p", "case-description", project.description));
@@ -88,6 +150,24 @@ function caseHeader(project) {
 
     const cover = caseCover(project.coverImage, `${project.title} cover`);
     if (cover) header.append(cover);
+
+    if (project.category === "mobile-apps") {
+        const links = element("div", "case-store-links");
+        for (const [label, value, icon] of caseStores(project).reverse()) {
+            const link = caseResourceLink(label, value, "case-store-link", icon);
+            if (!link) continue;
+            const arrow = element("span", "", "↗");
+            arrow.setAttribute("aria-hidden", "true");
+            link.append(arrow);
+            links.append(link);
+        }
+        if (links.childElementCount) header.append(links);
+
+        const intro = element("div", "case-app-intro");
+        header.before(intro);
+        intro.append(header);
+        caseSection(intro, "screenshots", "App screenshots", [screenshots]);
+    }
 }
 
 function caseChallenges(challenges) {
@@ -112,25 +192,22 @@ async function caseResources(project) {
     const resources = [
         ["GitHub repository", project.githubUrl],
         ["Live demo", project.demoUrl],
-        ["App Store", project.appStoreUrl],
-        ["Google Play", project.googlePlayUrl],
+        ...caseStores(project),
         ["PDF documentation", await publicAttachmentUrl(project.pdfUrl, true)],
     ];
     const links = element("ul", "case-resource-list");
     links.setAttribute("role", "list");
-    for (const [label, value] of resources) {
-        const url = mediaUrl(value);
-        if (!url) continue;
+    for (const [label, value, icon] of resources) {
+        const link = caseResourceLink(label, value, "project-link", icon);
+        if (!link) continue;
         const item = element("li");
-        const link = element("a", "project-link", label);
-        link.href = url;
         item.append(link);
         links.append(item);
     }
     return links.childElementCount ? links : null;
 }
 
-function caseNavigation(previous, next) {
+function caseNavigation(previous, next, backHref) {
     const navigation = document.querySelector("#case-navigation");
     const neighbours = element("div", "case-neighbours");
     for (const [label, project] of [["Previous project", previous], ["Next project", next]]) {
@@ -140,16 +217,17 @@ function caseNavigation(previous, next) {
         link.append(element("span", "case-neighbour-label", label), element("strong", "", project.title));
         neighbours.append(link);
     }
-    const back = element("a", "project-link", "Back to all projects");
-    back.href = "index.html#works";
+    const back = element("a", "project-link", "Back to projects");
+    back.href = backHref;
     if (neighbours.childElementCount) navigation.append(neighbours);
     navigation.append(back);
 }
 
 async function revealCaseSection(article) {
     const hash = location.hash;
-    const target = document.getElementById(hash.slice(1));
-    if (!target?.classList.contains("case-section")) return;
+    const target = document.getElementById(hash.slice(1))
+        ?? (hash === "#case-resources" ? article.querySelector(".case-store-links") : null);
+    if (!target?.matches(".case-section, .case-store-links")) return;
 
     // Resolve the size of earlier images before positioning a section link.
     const earlierImages = [...article.querySelectorAll("img")].filter(
@@ -178,9 +256,14 @@ function renderCaseStudy() {
     const project = allProjects[position];
     const article = document.querySelector("#case-study");
     const sections = document.querySelector("#case-sections");
+    const isApp = project.category === "mobile-apps";
+    const screenshots = caseScreenshots(project);
+    article.closest(".case-page").classList.toggle("case-app", isApp);
+    const backHref = project.group === "diploma" ? "index.html#diploma-projects" : "index.html#works";
+    article.querySelector(".case-back").href = backHref;
     const process = project.process ?? {};
     setCaseMetadata(project.title, project.description || `${project.title}, a case study from ${personalProfile.name}’s portfolio.`, isSampleProject(project));
-    caseHeader(project);
+    caseHeader(project, screenshots);
 
     caseSection(sections, "overview", "Project overview", [
         caseBlock("Background", project.overview),
@@ -195,7 +278,7 @@ function renderCaseStudy() {
         caseBlock("Individual or team contributions", project.teamContributions),
     ]);
     caseSection(sections, "technologies", "Technology stack",
-        technologyGroups(project.technologies).map(([label, items]) => caseBlock(label, items)));
+        technologyGroups(project.technologies).map(([label, items]) => caseTechnologyBlock(label, items)));
     caseSection(sections, "process", "Development process", [
         caseBlock("Planning", process.planning),
         caseBlock("Design", process.design),
@@ -204,16 +287,26 @@ function renderCaseStudy() {
         caseBlock("Deployment", process.deployment),
     ]);
     const isGame = project.category === "game-development";
-    caseSection(sections, "screenshots", isGame ? "Gameplay Screenshots" : "Screenshots", [caseScreenshots(project)]);
-    caseSection(sections, "demo", isGame ? "Gameplay Video" : "Video Demo", [caseDemo(project)]);
+    const poster = casePoster(project);
+    const media = !isApp && poster && screenshots ? element("div", "case-project-media") : sections;
+    caseSection(media, "poster", "Project Poster", [poster]);
+    if (!isApp) caseSection(media, "screenshots", isGame ? "Gameplay Screenshots" : "Screenshots", [screenshots]);
+    if (media !== sections) sections.append(media);
+    const videoTitle = project.videoTitle || (isGame ? "Gameplay Video" : "Video Demo");
+    caseSection(sections, "demo", videoTitle, [caseDemo(project)]);
     caseSection(sections, "challenges", "Challenges and solutions", [caseChallenges(project.challenges)]);
     caseSection(sections, "outcomes", "Outcomes and learnings", [
         caseBlock("Results", project.outcomes),
         caseBlock("Lessons learned", project.lessons),
         caseBlock("Future improvements", project.futureImprovements),
     ]);
-    caseNavigation(allProjects[position - 1], allProjects[position + 1]);
+    caseNavigation(allProjects[position - 1], allProjects[position + 1], backHref);
     article.hidden = false;
+    if (isApp) {
+        revealCaseSection(article);
+        return;
+    }
+
     if (location.hash !== "#case-resources") revealCaseSection(article);
     caseResources(project).then((resources) => {
         caseSection(sections, "resources", "External resources", [resources]);

@@ -94,6 +94,29 @@ function youtubeId(value) {
     return validId.test(candidate ?? "") ? candidate : "";
 }
 
+function linkedInVideoUrl(href) {
+    if (!href) return "";
+    const url = new URL(href);
+    const path = url.pathname.replace(/%3A/gi, ":");
+    const isEmbed = /^\/embed\/feed\/update\/urn:li:(?:ugcPost|share|activity):\d+\/?$/.test(path);
+    if (url.origin !== "https://www.linkedin.com" || !isEmbed) return "";
+
+    const compact = url.searchParams.get("compact") === "1" ? "?compact=1" : "";
+    return `${url.origin}${path}${compact}`;
+}
+
+function driveVideoUrl(href) {
+    if (!href) return "";
+    const url = new URL(href);
+    const file = url.pathname.match(/^\/file\/d\/([\w-]+)\/(?:view|preview)\/?$/);
+    if (url.origin !== "https://drive.google.com" || !file) return "";
+
+    const preview = new URL(`/file/d/${file[1]}/preview`, url.origin);
+    const resourceKey = url.searchParams.get("resourcekey");
+    if (resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+    return preview.href;
+}
+
 function projectVideos(project) {
     const videos = [
         ...(Array.isArray(project.videos) ? project.videos : []),
@@ -110,8 +133,11 @@ function projectVideos(project) {
         const extension = url && new URL(url).pathname.match(/\.(mp4|webm)$/i)?.[1].toLowerCase();
         const specifiedType = typeof video.type === "string" ? video.type.trim().toLowerCase().replace(/^video\//, "") : "";
         const type = specifiedType || (youtube ? "youtube" : extension);
-        const src = type === "youtube" ? youtube : url;
-        if (!["mp4", "webm", "youtube"].includes(type) || !src || seen.has(src)) continue;
+        let src = url;
+        if (type === "youtube") src = youtube;
+        if (type === "linkedin") src = linkedInVideoUrl(url);
+        if (type === "drive") src = driveVideoUrl(url);
+        if (!["mp4", "webm", "youtube", "linkedin", "drive"].includes(type) || !src || seen.has(src)) continue;
         seen.add(src);
         entries.push({ ...video, type, src });
     }
@@ -147,6 +173,18 @@ function projectCover(project) {
     return cover;
 }
 
+function projectHeading(project, tag, className) {
+    const heading = element(tag, className, project.title);
+    const icon = projectImage(project.appIcon, "");
+    if (icon) {
+        icon.className = "project-app-icon";
+        icon.addEventListener("error", () => icon.remove(), { once: true });
+        heading.classList.add("project-heading-with-icon");
+        heading.replaceChildren(icon, element("span", "", project.title));
+    }
+    return heading;
+}
+
 function projectSummary(project, headingTag) {
     const summary = element("div", "project-summary");
     const metadata = element("p", "project-meta");
@@ -158,7 +196,7 @@ function projectSummary(project, headingTag) {
     const status = typeof project.status === "string" ? project.status.trim() : "";
     if (status) metadata.append(element("span", "project-status", status));
 
-    const heading = element(headingTag, "project-title", project.title);
+    const heading = projectHeading(project, headingTag, "project-title");
     summary.append(metadata, heading);
 
     if (project.description) {
@@ -207,13 +245,6 @@ function resolveProjectIds(ids, projectIndex) {
     return [...new Set(ids)].map((id) => projectIndex.get(id)).filter(Boolean);
 }
 
-function projectAction(project, label, fragment = "") {
-    const link = element("a", "project-link", label);
-    link.href = projectDetailsUrl(project.id) + fragment;
-    link.setAttribute("aria-label", `${label} for ${project.title}`);
-    return link;
-}
-
 function projectCard(project) {
     const card = element("article", "project-card");
     card.id = `project-${project.id}`;
@@ -224,15 +255,14 @@ function projectCard(project) {
     card.setAttribute("aria-labelledby", heading.id);
 
     const actions = element("div", "project-card-actions");
-    const link = projectAction(project, "View project");
+    const label = "View project";
+    const link = element("a", "project-link", label);
+    link.href = projectDetailsUrl(project.id);
+    link.setAttribute("aria-label", `${label} for ${project.title}`);
     const arrow = element("span", "", "→");
     arrow.setAttribute("aria-hidden", "true");
     link.append(arrow);
     actions.append(link);
-
-    if (projectVideos(project).length) {
-        actions.append(projectAction(project, "Video preview", "#case-demo"));
-    }
 
     body.append(summary, actions);
     const cover = projectCover(project);
@@ -278,83 +308,92 @@ function technologyGroups(technologies) {
         .filter(([, items]) => items.length);
 }
 
-function renderProjectGallery(gallery) {
-    const results = gallery.parentElement;
-    const toolbar = document.querySelector(".project-toolbar");
-    const filterGroup = document.querySelector(".project-filters");
-    const projectCount = document.querySelector(".project-count");
-    const emptyMessage = results.querySelector(".project-empty");
-    const modelling = results.querySelector("#modelling");
+function renderProjectGallery(section) {
+    const toolbar = section.querySelector(".project-toolbar");
+    const tabList = toolbar.querySelector(".project-tabs");
+    const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+    const projectCount = toolbar.querySelector(".project-count");
+    const workGallery = section.querySelector("#project-gallery");
+    const diplomaGallery = section.querySelector("#diploma-project-gallery");
+    const modelling = section.querySelector("#modelling");
     const modellingGallery = modelling.querySelector("#modelling-gallery");
-    const modellingEmpty = modelling.querySelector("#modelling-empty");
     const projectEntries = portfolioProjects().map(projectCard);
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-    let selectedCategory = "all";
-    let visibleProjects = 0;
-    let modelCount = 0;
-    let filterAnimation;
+    let selectedTab;
+    let tabAnimation;
 
-    toolbar.hidden = false;
-
-    const availableCategories = new Set(projectEntries.map(({ project }) => project.category));
-    const categoryOptions = Object.entries(projectCategories).filter(([category]) => availableCategories.has(category));
-    const filters = [["all", "All"], ...categoryOptions, ["modelling", "3D Modelling"]].map(([category, name]) => {
-        const button = element("button", "project-filter", name);
-        button.type = "button";
-        button.setAttribute("aria-controls", results.id);
-        button.addEventListener("click", () => {
-            if (button.getAttribute("aria-pressed") === "true") return;
-            selectCategory(category);
-            if (motion.matches) {
-                filterAnimation?.cancel();
-                filterAnimation = results.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
-            }
-        });
-        return { button, category };
-    });
+    for (const { project, card } of projectEntries) {
+        const gallery = project.group === "diploma" ? diplomaGallery : workGallery;
+        gallery.append(card);
+    }
+    workGallery.hidden = workGallery.childElementCount === 0;
+    diplomaGallery.hidden = diplomaGallery.childElementCount === 0;
+    section.querySelector(".project-empty").hidden = !workGallery.hidden;
 
     function updateResults() {
-        const showModelling = selectedCategory === "modelling" || (selectedCategory === "all" && modelCount > 0);
-        modelling.hidden = !showModelling;
-        modellingGallery.hidden = modelCount === 0;
-        modellingEmpty.hidden = modelCount > 0;
-        const count = visibleProjects + (showModelling ? modelCount : 0);
-        emptyMessage.hidden = selectedCategory !== "all" || count > 0;
-        projectCount.textContent = `${count} ${count === 1 ? "result" : "results"}`;
+        const modelCount = modellingGallery.childElementCount;
+        modelling.hidden = modelCount === 0;
+        const count = selectedTab.id === "diploma-projects-tab"
+            ? diplomaGallery.childElementCount + modelCount
+            : workGallery.childElementCount;
+        projectCount.textContent = `${count} ${count === 1 ? "project" : "projects"}`;
     }
 
-    function selectCategory(category) {
-        selectedCategory = category;
-        filters.forEach((filter) => filter.button.setAttribute("aria-pressed", String(filter.category === category)));
-
-        visibleProjects = 0;
-        for (const { project, card } of projectEntries) {
-            card.hidden = category !== "all" && project.category !== category;
-            if (!card.hidden) visibleProjects++;
+    function selectTab(tab, animate = false) {
+        if (tab === selectedTab) return;
+        selectedTab = tab;
+        for (const button of tabs) {
+            const active = button === tab;
+            button.setAttribute("aria-selected", String(active));
+            button.tabIndex = active ? 0 : -1;
+            document.getElementById(button.getAttribute("aria-controls")).hidden = !active;
         }
-        gallery.hidden = visibleProjects === 0;
         updateResults();
+
+        tabAnimation?.cancel();
+        if (animate && motion.matches) {
+            const panel = document.getElementById(tab.getAttribute("aria-controls"));
+            tabAnimation = panel.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+        }
     }
 
-    function followWorkLink() {
-        if (location.hash === "#modelling") {
-            selectCategory("modelling");
-            results.closest("#works").scrollIntoView({ behavior: "instant" });
+    for (const tab of tabs) {
+        tab.addEventListener("click", () => selectTab(tab, true));
+    }
+    tabList.addEventListener("keydown", (event) => {
+        const index = tabs.indexOf(event.target);
+        if (index === -1) return;
+
+        let next;
+        switch (event.key) {
+            case "ArrowLeft": next = (index - 1 + tabs.length) % tabs.length; break;
+            case "ArrowRight": next = (index + 1) % tabs.length; break;
+            case "Home": next = 0; break;
+            case "End": next = tabs.length - 1; break;
+            default: return;
+        }
+        event.preventDefault();
+        selectTab(tabs[next], true);
+        tabs[next].focus();
+    });
+
+    function followProjectLink() {
+        const hash = location.hash === "#modelling" ? "#diploma-projects" : location.hash;
+        const tab = tabs.find((button) => hash === `#${button.getAttribute("aria-controls")}`);
+        if (tab) {
+            selectTab(tab);
+            section.scrollIntoView({ behavior: "instant" });
             return;
         }
-        const entry = projectEntries.find(({ card }) => location.hash === `#${card.id}`);
+        const entry = projectEntries.find(({ card }) => hash === `#${card.id}`);
         if (entry) location.replace(projectDetailsUrl(entry.project.id));
     }
 
-    filterGroup.append(...filters.map(({ button }) => button));
-    gallery.append(...projectEntries.map(({ card }) => card));
-    selectCategory("all");
-    renderModellingGallery(modellingGallery, (count) => {
-        modelCount = count;
-        updateResults();
-    });
-    window.addEventListener("hashchange", followWorkLink);
-    followWorkLink();
+    selectTab(tabs[0]);
+    toolbar.hidden = false;
+    renderModellingGallery(modellingGallery, updateResults);
+    window.addEventListener("hashchange", followProjectLink);
+    followProjectLink();
 }
 
 function skillIcon(name, path) {
@@ -411,7 +450,7 @@ function skillCard(skill, publishedProjects) {
     card.dataset.skillId = skill.id;
     const header = element("div", "skill-card-header");
     if (skill.icon) header.append(skillIcon(skill.name, skill.icon));
-    header.append(element("h4", "", skill.name));
+    header.append(element("h4", "skill-name", skill.name));
     if (skill.sample) header.append(element("span", "skill-sample", "Sample"));
     card.append(header);
     if (skill.description) card.append(element("p", "skill-description", skill.description));
@@ -422,17 +461,10 @@ function skillCard(skill, publishedProjects) {
     return card;
 }
 
-function renderSkills(section) {
-    const grid = section.querySelector(".skills-grid");
-    const publishedProjects = publishedProjectIndex();
-    const visibleSkills = skills.filter((skill) => skill.visible !== false
-        && (!skill.sample || showSampleSkills)
-        && typeof skill.name === "string" && skill.name.trim()
-        && Object.hasOwn(skillCategories, skill.category));
-
-    Object.entries(skillCategories).forEach(([id, name]) => {
+function renderSkillGroups(container, categories, visibleSkills, publishedProjects) {
+    for (const [id, name] of Object.entries(categories)) {
         const categorySkills = visibleSkills.filter((skill) => skill.category === id).sort(contentDisplayOrder);
-        if (!categorySkills.length) return;
+        if (!categorySkills.length) continue;
 
         const category = element("div", "skill-category");
         category.dataset.category = id;
@@ -441,8 +473,26 @@ function renderSkills(section) {
         list.setAttribute("role", "list");
         list.append(...categorySkills.map((skill) => skillCard(skill, publishedProjects)));
         category.append(title, list);
-        grid.append(category);
-    });
+        container.append(category);
+    }
+}
+
+function renderSkills(section) {
+    const grid = section.querySelector(".skills-grid");
+    const publishedProjects = publishedProjectIndex();
+    const visibleSkills = skills.filter((skill) => skill.visible !== false
+        && (!skill.sample || showSampleSkills)
+        && typeof skill.name === "string" && skill.name.trim()
+        && (Object.hasOwn(skillCategories, skill.category) || Object.hasOwn(exploredSkillCategories, skill.category)));
+
+    renderSkillGroups(grid, skillCategories, visibleSkills, publishedProjects);
+
+    const explored = element("div", "explored-skills");
+    renderSkillGroups(explored, exploredSkillCategories, visibleSkills, publishedProjects);
+    if (explored.childElementCount) {
+        const publishing = grid.querySelector('[data-category="tools"]') ?? grid;
+        publishing.append(explored);
+    }
 
     grid.hidden = !visibleSkills.length;
     section.querySelector(".skills-sample-note").hidden = !visibleSkills.some((skill) => skill.sample);
@@ -469,15 +519,15 @@ function renderSkills(section) {
     }
 }
 
-const gallery = document.querySelector("#project-gallery");
-if (gallery) document.addEventListener("DOMContentLoaded", () => renderProjectGallery(gallery), { once: true });
+const projectsSection = document.querySelector("#works");
+if (projectsSection) document.addEventListener("DOMContentLoaded", () => renderProjectGallery(projectsSection), { once: true });
 const skillsSection = document.querySelector("#skills");
 if (skillsSection) renderSkills(skillsSection);
 
 function setupNavigation(navbar) {
     const toggle = navbar.querySelector(".nav-toggle");
     const links = navbar.querySelector(".nav-links");
-    const mobile = matchMedia("(max-width: 700px)");
+    const mobile = matchMedia("(max-width: 940px)");
     navbar.classList.add("nav-enhanced");
 
     function setOpen(open, returnFocus = false) {
@@ -505,8 +555,8 @@ function setupNavigation(navbar) {
         if (isOpen() && event.relatedTarget && !navbar.contains(event.relatedTarget)) setOpen(false);
     });
     navbar.addEventListener("click", (event) => {
-        const link = event.target.closest("a[href]");
-        if (!link || !isOpen() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const item = event.target.closest('a[href], button[aria-haspopup="dialog"]');
+        if (!item || !isOpen() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         setOpen(false);
     });
     document.addEventListener("click", (event) => {
@@ -518,3 +568,36 @@ function setupNavigation(navbar) {
 
 const topNavbar = document.querySelector(".navbar");
 if (topNavbar) setupNavigation(topNavbar);
+
+function createNavigationDialog(trigger) {
+    const dialog = element("dialog", "nav-dialog");
+    dialog.id = trigger.getAttribute("aria-controls");
+
+    const header = element("div", "nav-dialog-header");
+    const title = element("h2", "section-heading", trigger.textContent.trim());
+    title.id = `${dialog.id}-title`;
+    dialog.setAttribute("aria-labelledby", title.id);
+    const close = element("button", "nav-dialog-close", "Close");
+    close.type = "button";
+    close.autofocus = true;
+    header.append(title, close);
+    dialog.append(header);
+
+    trigger.addEventListener("click", () => dialog.showModal());
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener("close", () => {
+        const returnTarget = trigger.closest(".nav-links").hidden ? document.querySelector(".nav-toggle") : trigger;
+        returnTarget.focus({ preventScroll: true });
+    });
+
+    document.body.append(dialog);
+    trigger.hidden = false;
+    return dialog;
+}

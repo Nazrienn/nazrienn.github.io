@@ -298,7 +298,11 @@ function galleryImages(images, label) {
 }
 
 function caseScreenshots(project) {
-    const entries = galleryImages(project.galleryImages, `${project.title} screenshot`);
+    const images = galleryImages(project.galleryImages, `${project.title} screenshot`);
+    const entries = images.length ? images : Array.from({ length: project.screenshotPlaceholders ?? 0 }, (_, index) => {
+        const title = `Screenshot ${index + 1}`;
+        return { title, label: title, orientation: "landscape" };
+    });
     if (!entries.length) return null;
 
     const gallery = element("div", "media-gallery");
@@ -324,6 +328,13 @@ function caseScreenshots(project) {
         counter.textContent = mediaCounterText(index, entries.length);
         galleryCaption(caption, entry);
         thumbs.markActive(index);
+        if (!entry.src) {
+            picture.dataset.state = "placeholder";
+            picture.replaceChildren(element("span", "media-image-status", "Screenshot coming soon."));
+            preview.setAttribute("aria-disabled", "true");
+            preview.setAttribute("aria-label", `${entry.label} coming soon`);
+            return;
+        }
         showGalleryPicture(picture, entry, () => thumbs.showLoadedThumbnail(index, entry.src), () => {
             preview.setAttribute("aria-disabled", "true");
             preview.setAttribute("aria-label", `${entry.label} unavailable`);
@@ -336,7 +347,7 @@ function caseScreenshots(project) {
     }
 
     preview.addEventListener("click", () => {
-        if (picture.dataset.state === "error") return;
+        if (preview.getAttribute("aria-disabled") === "true") return;
         viewer ??= createImageViewer(entries.length, step);
         viewer.show(preview);
         viewer.update(entries[active], active);
@@ -523,17 +534,168 @@ function youtubeDemo(entry, title, pauses, pauseOthers) {
     return block;
 }
 
-function caseDemo(project) {
-    const entries = projectVideos(project);
-    if (!entries.length) return null;
+function linkedInDemo(entry, title) {
+    const embedUrl = new URL(entry.src);
+    const compact = embedUrl.searchParams.get("compact") === "1";
+    const post = element("div", "case-linkedin-post");
+    const link = element("a", "project-link", "Open on LinkedIn");
+    link.href = `${embedUrl.origin}${embedUrl.pathname.replace("/embed/feed/", "/feed/")}`;
 
-    const players = element("div", "case-players");
-    const pauses = new Map();
+    // LinkedIn's embed allows HTTP(S) pages as ancestors, so local files use the post link.
+    if (!["http:", "https:"].includes(location.protocol)) {
+        post.append(link);
+        return post;
+    }
+
+    const frame = element("iframe", "case-linkedin-embed");
+    frame.classList.toggle("case-linkedin-embed-compact", compact);
+    frame.src = embedUrl.href;
+    frame.title = `${title} on LinkedIn`;
+    frame.width = "504";
+    frame.height = compact ? "399" : "506";
+    frame.loading = "lazy";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+
+    post.append(frame, link);
+    return post;
+}
+
+function driveDemo(entry, title) {
+    const container = element("div", "case-drive-video");
+    const viewUrl = new URL(entry.src);
+    viewUrl.pathname = viewUrl.pathname.replace(/\/preview$/, "/view");
+    const link = element("a", "project-link", "Open in Google Drive");
+    link.href = viewUrl.href;
+
+    if (["http:", "https:"].includes(location.protocol)) {
+        const frame = element("iframe", "case-player");
+        frame.title = `${title} on Google Drive`;
+        frame.loading = "lazy";
+        frame.allowFullscreen = true;
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        frame.src = entry.src;
+        container.append(frame);
+    }
+
+    container.append(link);
+    return container;
+}
+
+function caseVideoPlayer(entry, title, pauses) {
+    if (entry.type === "linkedin") return linkedInDemo(entry, title);
+    if (entry.type === "drive") return driveDemo(entry, title);
     function pauseOthers(active) {
         for (const [player, pause] of pauses) {
             if (player !== active) pause();
         }
     }
+
+    return entry.type === "youtube"
+        ? youtubeDemo(entry, title, pauses, pauseOthers)
+        : localDemo(entry, title, pauses, pauseOthers);
+}
+
+function expandableCaseVideos(project, entries) {
+    const gallery = element("div", "case-players");
+    const grid = element("div", "case-video-grid");
+    const panel = element("div", "case-video-panel");
+    const header = element("div", "case-video-panel-header");
+    const title = element("h3", "");
+    const close = mediaButton("media-control", "Close video");
+    const body = element("div", "case-video-card");
+    const pauses = new Map();
+    let activeButton;
+
+    panel.id = "case-expanded-video";
+    panel.hidden = true;
+    panel.setAttribute("role", "region");
+    title.id = "case-expanded-video-title";
+    panel.setAttribute("aria-labelledby", title.id);
+    header.append(title, close);
+    panel.append(header, body);
+
+    function collapse() {
+        if (!activeButton) return;
+        const video = body.querySelector("video");
+        body.replaceChildren();
+        if (video) {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        }
+        pauses.clear();
+        panel.hidden = true;
+        activeButton.setAttribute("aria-expanded", "false");
+        activeButton = null;
+    }
+
+    function closePlayer() {
+        const trigger = activeButton;
+        collapse();
+        trigger?.focus();
+    }
+
+    close.addEventListener("click", closePlayer);
+    gallery.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !activeButton || document.fullscreenElement) return;
+        event.preventDefault();
+        closePlayer();
+    });
+
+    entries.forEach((entry, index) => {
+        const name = entry.title || `${project.title} video ${index + 1}`;
+        const button = mediaButton("case-video-tile", "", name);
+        button.setAttribute("aria-controls", panel.id);
+        button.setAttribute("aria-expanded", "false");
+
+        const thumbnail = element("span", "case-video-tile-thumbnail");
+        const poster = projectImage(entry.poster, "");
+        if (poster) {
+            poster.addEventListener("error", () => poster.remove(), { once: true });
+            thumbnail.append(poster);
+        }
+        const play = element("span", "case-video-tile-play");
+        play.setAttribute("aria-hidden", "true");
+        thumbnail.append(play);
+        if (entry.duration) thumbnail.append(element("span", "case-video-tile-duration", entry.duration));
+        button.append(thumbnail, element("span", "case-video-tile-title", name));
+
+        button.addEventListener("click", () => {
+            const alreadyOpen = activeButton === button;
+            collapse();
+            if (alreadyOpen) return;
+
+            activeButton = button;
+            button.setAttribute("aria-expanded", "true");
+            title.textContent = name;
+            body.dataset.orientation = mediaOrientation(entry.orientation);
+            if (entry.description) body.append(element("p", "case-video-description", entry.description));
+            const player = caseVideoPlayer(entry, name, pauses);
+            body.append(player);
+            panel.hidden = false;
+            panel.scrollIntoView({ block: "nearest", behavior: "instant" });
+            close.focus({ preventScroll: true });
+            if (player instanceof HTMLVideoElement) player.play().catch(() => {});
+        });
+        grid.append(button);
+    });
+
+    gallery.append(grid, panel);
+    return gallery;
+}
+
+function caseDemo(project) {
+    const entries = projectVideos(project);
+    if (!entries.length) {
+        return project.videoPlaceholder
+            ? element("p", "case-video-placeholder", project.videoPlaceholder)
+            : null;
+    }
+    if (project.videoLayout === "expandable") return expandableCaseVideos(project, entries);
+
+    const players = element("div", "case-players");
+    const pauses = new Map();
 
     entries.forEach((entry, index) => {
         const card = element("div", "case-video-card");
@@ -541,10 +703,7 @@ function caseDemo(project) {
         card.dataset.orientation = mediaOrientation(entry.orientation);
         if (entry.title || entries.length > 1) card.append(element("h3", "", title));
         if (entry.description) card.append(element("p", "case-video-description", entry.description));
-        const player = entry.type === "youtube"
-            ? youtubeDemo(entry, title, pauses, pauseOthers)
-            : localDemo(entry, title, pauses, pauseOthers);
-        card.append(player);
+        card.append(caseVideoPlayer(entry, title, pauses));
         players.append(card);
     });
     return players;

@@ -31,10 +31,13 @@
                 Menu
             </button>
             <div id="primary-nav" class="nav-links">
-                <a href="index.html#works">Work</a>
-                <a href="index.html#skills">Skills</a>
-                <a href="index.html#about">About</a>
-                <a href="index.html#contact" class="nav-btn">Contact</a>
+                <a href="index.html#works">Projects</a>
+                <a href="index.html#skills">Technical Skills</a>
+                <a href="index.html#experience">Work Experience</a>
+                <a href="index.html#education">Education</a>
+                <a href="index.html#awards">Awards &amp; Recognition</a>
+                <button id="about-trigger" type="button" aria-haspopup="dialog" aria-controls="about-dialog" hidden>About Me</button>
+                <button id="contact-trigger" class="nav-btn" type="button" aria-haspopup="dialog" aria-controls="contact-dialog" hidden>Contact</button>
             </div>
         </nav>
     </header>
@@ -42,19 +45,19 @@
     <main id="main-content" class="case-page" tabindex="-1">
         <noscript>
             <p>Enable JavaScript to view this project.</p>
-            <a href="index.html#works" class="project-link">Back to all projects</a>
+            <a href="index.html#works" class="project-link">Back to projects</a>
         </noscript>
 
         <div id="case-missing" class="case-missing" hidden>
             <h1>Project not found.</h1>
             <p>This project address may have changed. You can browse the available projects in the gallery.</p>
-            <a href="index.html#works" class="project-link">Back to all projects</a>
+            <a href="index.html#works" class="project-link">Back to projects</a>
         </div>
 
         <article id="case-study" aria-labelledby="case-title" hidden>
             <header class="case-header">
                 <a href="index.html#works" class="project-link case-back">
-                    <span aria-hidden="true">←</span> Back to all projects
+                    <span aria-hidden="true">←</span> Back to projects
                 </a>
                 <div id="case-heading"></div>
             </header>
@@ -70,6 +73,7 @@
     <script src="script.js" defer></script>
     <script src="project-media.js" defer></script>
     <script src="project-details.js" defer></script>
+    <script src="profile-section.js" defer></script>
     <script src="contact-footer.js" defer></script>
 </body>
 </html>

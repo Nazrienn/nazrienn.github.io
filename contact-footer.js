@@ -60,64 +60,44 @@ function publicLink(label, href, className = "project-link", external = false) {
     return link;
 }
 
-function legacyEmailCopy(address, button) {
-    const input = element("textarea", "contact-copy-buffer");
-    input.value = address;
-    input.readOnly = true;
-    document.body.append(input);
-    input.focus({ preventScroll: true });
-    input.select();
-    try {
-        return document.execCommand?.("copy") === true;
-    } catch {
-        return false;
-    } finally {
-        input.remove();
-        button.focus({ preventScroll: true });
-    }
-}
-
-async function copyContactEmail(address, button, link, status) {
-    status.textContent = "";
-    try {
-        await navigator.clipboard.writeText(address);
-        status.textContent = "Email address copied.";
-        return;
-    } catch {
-        if (legacyEmailCopy(address, button)) {
-            status.textContent = "Email address copied.";
-            return;
-        }
-    }
-
-    const selection = window.getSelection();
-    if (selection) {
-        const range = document.createRange();
-        range.selectNodeContents(link);
-        selection.removeAllRanges();
-        selection.addRange(range);
-        status.textContent = "Email address selected. Use your device’s copy command.";
-        return;
-    }
-    status.textContent = "Select the email address and copy it manually.";
-}
-
 function renderContactDetails(container, contact, socials) {
     const content = element("div", "contact-details-content");
+    const links = element("ul", "contact-links");
+    links.setAttribute("role", "list");
     if (contact.email) {
-        const email = element("div", "contact-email");
-        const row = element("div", "contact-email-row");
-        const link = publicLink(contact.email, contact.emailLink, "contact-email-link");
-        const button = element("button", "contact-action", "Copy email");
-        button.type = "button";
-        const status = element("p", "contact-copy-status");
-        status.setAttribute("role", "status");
-        status.setAttribute("aria-atomic", "true");
-        button.addEventListener("click", () => copyContactEmail(contact.email, button, link, status));
-        row.append(link, button);
-        email.append(element("h3", "", "Email"), row, status);
-        content.append(email);
+        const item = element("li");
+        const link = publicLink(contact.email, contact.emailLink, "contact-action contact-email-link");
+        link.prepend(skillIcon("Email", "images/contact/email.svg"));
+        item.append(link);
+        links.append(item);
     }
+
+    const resumeUrl = resumeInformation.visible === false ? "" : externalProfileUrl(resumeInformation.url);
+    if (resumeUrl) {
+        const item = element("li");
+        const link = publicLink("Resume", resumeUrl, "contact-action", true);
+        link.prepend(skillIcon("Resume", "images/contact/resume.svg"));
+        item.append(link);
+        links.append(item);
+    }
+
+    for (const entry of socials) {
+        const item = element("li");
+        const link = publicLink("", entry.href, "contact-action contact-social-link", true);
+        const text = element("span", "contact-social-text");
+        text.append(element("strong", "", entry.platform));
+        if (entry.description) text.append(element("span", "", entry.description));
+        if (entry.icon) link.append(skillIcon(entry.platform, entry.icon));
+        link.append(text);
+        if (entry.platform.toLowerCase() !== "linkedin") {
+            const arrow = element("span", "", "↗");
+            arrow.setAttribute("aria-hidden", "true");
+            link.append(arrow);
+        }
+        item.append(link);
+        links.append(item);
+    }
+    if (links.childElementCount) content.append(links);
 
     const facts = element("dl", "contact-facts");
     const phone = contact.phone && publicLink(contact.phone.display,
@@ -132,28 +112,23 @@ function renderContactDetails(container, contact, socials) {
     }
     if (facts.childElementCount) content.append(facts);
 
-    if (socials.length) {
-        const list = element("ul", "contact-socials");
-        list.setAttribute("role", "list");
-        for (const entry of socials) {
-            const item = element("li");
-            const link = publicLink("", entry.href, "contact-social-link", true);
-            const text = element("span", "contact-social-text");
-            text.append(element("strong", "", entry.platform));
-            if (entry.description) text.append(element("span", "", entry.description));
-            const arrow = element("span", "contact-social-arrow", "↗");
-            arrow.setAttribute("aria-hidden", "true");
-            if (entry.icon) link.append(skillIcon(entry.platform, entry.icon));
-            link.append(text, arrow);
-            item.append(link);
-            list.append(item);
-        }
-        content.append(element("h3", "contact-social-heading", "Professional links"), list);
-    }
-
     if (!content.childElementCount) return false;
     container.replaceChildren(content);
     return true;
+}
+
+function renderContactDialog(trigger) {
+    const dialog = createNavigationDialog(trigger);
+    const contact = publicContact();
+    const details = element("div");
+    const empty = element("p", "", "I’ll add my contact details when they’re ready to share.");
+    if (renderContactDetails(details, contact, publicSocials(contact))) {
+        dialog.append(details);
+    } else {
+        dialog.append(empty);
+    }
+
+    return { dialog, empty };
 }
 
 function configuredResume() {
@@ -199,16 +174,24 @@ function showResumeActions(container, resume, result) {
     actions.append(view, download);
     panel.append(actions);
     container.append(panel);
-    container.hidden = false;
 }
 
-function footerLinkRow(list, label, href, external = false) {
-    const item = element("li");
-    item.append(publicLink(label, href, "", external));
-    list.append(item);
+function renderBackToTop() {
+    const back = publicLink("↑", "#page-top", "back-to-top");
+    back.setAttribute("aria-label", "Back to top");
+    back.title = "Back to top";
+
+    function updateVisibility() {
+        back.hidden = window.scrollY < 120;
+    }
+
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("pageshow", updateVisibility);
+    document.body.append(back);
 }
 
-function renderSiteFooter(footer, contact, socials) {
+function renderSiteFooter(footer) {
     if (footerInformation.visible === false) {
         footer.hidden = true;
         return null;
@@ -222,41 +205,36 @@ function renderSiteFooter(footer, contact, socials) {
 
     const links = element("ul", "site-footer-links");
     links.setAttribute("role", "list");
-    socials.forEach((entry) => footerLinkRow(links, entry.platform, entry.href, true));
-    if (contact.emailLink) footerLinkRow(links, "Email", contact.emailLink);
-    const back = publicLink("Back to top", "#page-top", "site-footer-top");
-    inner.append(legal, links, back);
+    inner.append(legal, links);
     footer.append(inner);
+    renderBackToTop();
     return links;
 }
 
 async function renderContactAndFooter() {
-    const details = document.querySelector("#contact-details");
-    const empty = document.querySelector("#contact-empty");
-    const resumeContainer = document.querySelector("#contact-resume");
+    const trigger = document.querySelector("#contact-trigger");
+    const contactDialog = trigger && renderContactDialog(trigger);
     const heroActions = document.querySelector(".hero-actions");
     const footer = document.querySelector(".site-footer");
-    const contact = publicContact();
-    const socials = publicSocials(contact);
-    if (details && renderContactDetails(details, contact, socials)) {
-        details.hidden = false;
-        empty.hidden = true;
-    }
 
-    const footerLinks = footer && renderSiteFooter(footer, contact, socials);
+    const footerLinks = footer && renderSiteFooter(footer);
     const resume = configuredResume();
-    if (!resume || (!resumeContainer && !footerLinks && !heroActions)) return;
+    if (!resume || (!contactDialog && !footerLinks && !heroActions)) return;
     const result = await inspectLocalPdf(resume.url);
     if (!result) return;
 
-    if (resumeContainer) {
-        showResumeActions(resumeContainer, resume, result);
-        empty.hidden = true;
+    if (contactDialog) {
+        showResumeActions(contactDialog.dialog, resume, result);
+        contactDialog.empty.remove();
     }
     if (heroActions) {
         heroActions.append(publicLink("Resume (PDF)", resume.url.href, "hero-resume hero-button hero-button-secondary", true));
     }
-    if (footerLinks) footerLinkRow(footerLinks, "Resume", resume.url.href, true);
+    if (footerLinks) {
+        const item = element("li");
+        item.append(publicLink("Resume", resume.url.href, "", true));
+        footerLinks.append(item);
+    }
 }
 
 renderContactAndFooter();
